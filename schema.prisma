@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model HistoricalCandle {
+  id           Int      @id @default(autoincrement())
+  symbol       String   @db.VarChar(50)
+  price        Decimal  @db.Decimal(20, 8)
+  candleVolume Decimal  @map("candle_volume") @db.Decimal(20, 8)
+  open         Decimal  @db.Decimal(20, 8)
+  high         Decimal  @db.Decimal(20, 8)
+  low          Decimal  @db.Decimal(20, 8)
+  close        Decimal  @db.Decimal(20, 8)
+  timestamp    DateTime @db.Timestamp(6)
+  granularity  Int
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@unique([symbol, timestamp, granularity])
+  @@index([symbol, timestamp])
+  @@index([timestamp])
+  @@index([granularity])
+  @@map("historical_candles")
+}
+
+model FetcherJob {
+  id          Int       @id @default(autoincrement())
+  jobType     String    @map("job_type") @db.VarChar(50) // 'backfill' or 'cron'
+  status      String    @db.VarChar(50) // 'pending', 'running', 'completed', 'failed'
+  startedAt   DateTime? @map("started_at") @db.Timestamp(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamp(6)
+  metadata    Json?
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@index([status])
+  @@index([jobType])
+  @@map("fetcher_jobs")
+}
+
+model TrackedSymbol {
+  id          Int      @id @default(autoincrement())
+  symbol      String   @unique @db.VarChar(50)
+  displayName String?  @map("display_name") @db.VarChar(100)
+  category    String?  @db.VarChar(50) // 'large_cap', 'mid_cap', 'small_cap', 'micro_cap'
+  marketCap   Decimal? @map("market_cap") @db.Decimal(20, 2) // Market cap in USD
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  @@index([symbol])
+  @@index([category])
+  @@map("tracked_symbols")
+}
+
+model BacktestStrategy {
+  id                    Int      @id @default(autoincrement())
+  name                  String   @db.VarChar(100)
+  description           String?  @db.Text
+  priceChangeThreshold  Decimal? @map("price_change_threshold") @db.Decimal(20, 4) // Percentage
+  volumeChangeThreshold Decimal? @map("volume_change_threshold") @db.Decimal(20, 4) // Percentage
+  timeframe             Int // In minutes (1, 5, 15, 60, etc)
+  takeProfitPercent     Decimal  @map("take_profit_percent") @db.Decimal(20, 4)
+  stopLossPercent       Decimal  @map("stop_loss_percent") @db.Decimal(20, 4)
+  isActive              Boolean  @default(true) @map("is_active")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  backtests Backtest[]
+  monitors  Monitor[]
+
+  @@map("backtest_strategies")
+}
+
+model Backtest {
+  id             Int       @id @default(autoincrement())
+  strategyId     Int       @map("strategy_id")
+  symbols        String[] // Array of symbols tested
+  startDate      DateTime  @map("start_date") @db.Timestamp(6)
+  endDate        DateTime  @map("end_date") @db.Timestamp(6)
+  status         String    @db.VarChar(50) // 'pending', 'running', 'completed', 'failed'
+  tradeSizeUsd   Decimal   @default(1000) @map("trade_size_usd") @db.Decimal(20, 2)
+  minVolumeUsd   Decimal?  @map("min_volume_usd") @db.Decimal(20, 2) // Minimum 24h volume filter
+  totalTrades    Int       @default(0) @map("total_trades")
+  winningTrades  Int       @default(0) @map("winning_trades")
+  losingTrades   Int       @default(0) @map("losing_trades")
+  totalProfit    Decimal   @default(0) @map("total_profit") @db.Decimal(20, 8)
+  totalLoss      Decimal   @default(0) @map("total_loss") @db.Decimal(20, 8)
+  netPnl         Decimal   @default(0) @map("net_pnl") @db.Decimal(20, 8)
+  netPnlUsd      Decimal   @default(0) @map("net_pnl_usd") @db.Decimal(20, 2) // Net P&L in USD
+  winRate        Decimal?  @map("win_rate") @db.Decimal(20, 4)
+  avgWinPercent  Decimal?  @map("avg_win_percent") @db.Decimal(20, 4)
+  avgLossPercent Decimal?  @map("avg_loss_percent") @db.Decimal(20, 4)
+  maxDrawdown    Decimal?  @map("max_drawdown") @db.Decimal(20, 4)
+  sharpeRatio    Decimal?  @map("sharpe_ratio") @db.Decimal(20, 4)
+  metadata       Json?
+  error          String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  completedAt    DateTime? @map("completed_at") @db.Timestamp(6)
+
+  strategy BacktestStrategy @relation(fields: [strategyId], references: [id])
+  trades   BacktestTrade[]
+
+  @@index([strategyId])
+  @@index([status])
+  @@map("backtests")
+}
+
+model BacktestTrade {
+  id           Int       @id @default(autoincrement())
+  backtestId   Int       @map("backtest_id")
+  symbol       String    @db.VarChar(50)
+  entryTime    DateTime  @map("entry_time") @db.Timestamp(6)
+  entryPrice   Decimal   @map("entry_price") @db.Decimal(20, 8)
+  entryVolume  Decimal   @map("entry_volume") @db.Decimal(20, 8)
+  exitTime     DateTime? @map("exit_time") @db.Timestamp(6)
+  exitPrice    Decimal?  @map("exit_price") @db.Decimal(20, 8)
+  exitReason   String?   @map("exit_reason") @db.VarChar(50) // 'take_profit', 'stop_loss', 'end_of_data'
+  tradeSizeUsd Decimal   @map("trade_size_usd") @db.Decimal(20, 2) // Trade size in USD
+  quantity     Decimal   @db.Decimal(20, 8) // Number of coins bought
+  pnl          Decimal?  @db.Decimal(20, 8)
+  pnlUsd       Decimal?  @map("pnl_usd") @db.Decimal(20, 2) // P&L in USD
+  pnlPercent   Decimal?  @map("pnl_percent") @db.Decimal(20, 4)
+  priceChange  Decimal   @map("price_change") @db.Decimal(20, 4) // Trigger price change
+  volumeChange Decimal   @map("volume_change") @db.Decimal(20, 4) // Trigger volume change
+  metadata     Json?
+
+  backtest Backtest @relation(fields: [backtestId], references: [id])
+
+  @@index([backtestId])
+  @@index([symbol])
+  @@map("backtest_trades")
+}
+
+model Monitor {
+  id                   Int       @id @default(autoincrement())
+  name                 String    @db.VarChar(100)
+  description          String?   @db.Text
+  strategyId           Int       @map("strategy_id")
+  symbols              String[] // Array of symbols to monitor
+  category             String?   @db.VarChar(50) // Optional: monitor by category instead of specific symbols
+  isActive             Boolean   @default(true) @map("is_active")
+  lastCheckedAt        DateTime? @map("last_checked_at") @db.Timestamp(6)
+  alertsCount          Int       @default(0) @map("alerts_count")
+  checkIntervalMinutes Int       @default(1) @map("check_interval_minutes") // How often to check for signals
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  strategy BacktestStrategy @relation(fields: [strategyId], references: [id])
+  alerts   Alert[]
+
+  @@index([strategyId])
+  @@index([isActive])
+  @@index([lastCheckedAt])
+  @@map("monitors")
+}
+
+model Alert {
+  id              Int      @id @default(autoincrement())
+  monitorId       Int      @map("monitor_id")
+  symbol          String   @db.VarChar(50)
+  alertType       String   @db.VarChar(50) // 'signal', 'entry', 'exit'
+  signalStrength  Decimal? @map("signal_strength") @db.Decimal(20, 4) // Combined strength score
+  priceChange     Decimal  @map("price_change") @db.Decimal(20, 4) // Price change that triggered signal
+  volumeChange    Decimal  @map("volume_change") @db.Decimal(20, 4) // Volume change that triggered signal
+  currentPrice    Decimal  @map("current_price") @db.Decimal(20, 8)
+  previousPrice   Decimal  @map("previous_price") @db.Decimal(20, 8)
+  currentVolume   Decimal  @map("current_volume") @db.Decimal(20, 8)
+  previousVolume  Decimal  @map("previous_volume") @db.Decimal(20, 8)
+  candleTimestamp DateTime @map("candle_timestamp") @db.Timestamp(6) // The timestamp of the candle that triggered this
+  takeProfitPrice Decimal? @map("take_profit_price") @db.Decimal(20, 8)
+  stopLossPrice   Decimal? @map("stop_loss_price") @db.Decimal(20, 8)
+  isProcessed     Boolean  @default(false) @map("is_processed") // For future auto-trading
+  metadata        Json? // Additional context/data
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  monitor Monitor @relation(fields: [monitorId], references: [id])
+
+  @@index([monitorId])
+  @@index([symbol])
+  @@index([alertType])
+  @@index([candleTimestamp])
+  @@index([isProcessed])
+  @@map("alerts")
+}
