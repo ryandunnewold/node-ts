@@ -1,80 +1,113 @@
-# Node.js + TypeScript Starter
+# Crypto Node Worker
 
-![](../../actions/workflows/ci.yml/badge.svg)
+A Node.js service for fetching and storing cryptocurrency candle data from Coinbase Pro API.
 
-[![](https://railway.app/button.svg)](https://railway.app/template/8AWlL5?referralCode=bonus)
+## Features
 
-## Key Features
+- **Real-time Updates**: Continuously fetches 1-minute candle data for all tracked symbols
+- **Historical Backfill**: Fill gaps in historical data for any time range
+- **Product Synchronization**: Automatically discovers and tracks new USD trading pairs
+- **Database Storage**: Uses Prisma ORM with PostgreSQL for efficient data storage
+- **Job Tracking**: Monitors fetch operations with status tracking
+- **Error Handling**: Robust retry logic and error recovery
 
-- [<img src="https://user-images.githubusercontent.com/17180392/211619716-8630ae1a-e5ea-424f-87a6-f3188edae821.svg" height=19.2 align=center /> TypeScript](https://www.typescriptlang.org/)
-  - [Typed environment variables](dev.ts)
-  - [TypeScript & JavaScript compatibility](https://www.typescriptlang.org/tsconfig#allowJs)
-  - [ES Modules & CommonJS compatibility](https://esbuild.github.io/api/#format-commonjs)
-- [<img src="https://user-images.githubusercontent.com/124377191/228204788-98a151c8-fc70-4dac-a966-4be6513aafc6.png" height=19.2 align=center /> Node.js](https://nodejs.org/)
-  - [Live Reload](https://nodejs.org/en/blog/release/v18.11.0)
-  - [Debugging](https://nodejs.org/en/docs/guides/debugging-getting-started)
-- [<img src="https://user-images.githubusercontent.com/124377191/228203400-d65b9566-d92e-48b1-9b46-9aa95c05fb21.svg" height=19.2 align=center /> esbuild](https://esbuild.github.io/)
-  - [Fast bundling](https://esbuild.github.io/faq/#benchmark-details)
-  - [Fast transpiling](https://esbuild.github.io/faq/#benchmark-details)
-- [<img src="https://github-production-user-asset-6210df.s3.amazonaws.com/17180392/266780371-74b32ff7-5cc3-45e1-af80-923a05c9f87b.svg" height=19.2 align=center /> Biome](https://biomejs.dev/)
-  - [Fast linting](https://github.com/biomejs/biome/tree/main/benchmark#linting)
-  - [Fast formatting](https://github.com/biomejs/biome/tree/main/benchmark#formatter)
-  - [Import sorting](https://biomejs.dev/analyzer/#imports-sorting)
-- [<img src="https://user-images.githubusercontent.com/124377191/228447757-78408c15-e914-4fb3-9135-f1ff45ee3fce.svg" height=19.2 align=center /> GitHub](https://github.com)
-  - [One click template](https://github.com/dayblox/node-ts/generate)
-  - [Continuous Integration with dependency caching](.github/workflows/ci.yml)
+## Setup
 
-## Prerequisites
+1. **Install Dependencies**
+   ```bash
+   pnpm install
+   ```
 
-- [<img src="https://user-images.githubusercontent.com/124377191/228203877-9975d517-140a-491d-80f5-9cca049143a6.svg" height=19.2 align=center /> pnpm](https://pnpm.io/installation) `>=7.27.0`
-  - [Running multiple scripts in parallel](https://pnpm.io/cli/run#running-multiple-scripts)
-  - [Automatic Node.js version management](https://pnpm.io/npmrc#use-node-version)
+2. **Environment Configuration**
+   ```bash
+   cp .env.example .env
+   # Edit .env with your database URL and optional Coinbase Pro API credentials
+   ```
 
-## Getting Started
-
-1.  **[Deploy on Railway](https://railway.app/template/8AWlL5?referralCode=bonus)** or **[use this template](https://github.com/dayblox/node-ts/generate)**
-
-2.  **Clone** the repository
-
-3.  **Install** dependencies
-
-    ```sh
-    pnpm i
-    ```
-
-4.  Create environment file `env.ts` at the root
-
-    ```ts
-    export default {
-      PORT: "3000",
-    };
-    ```
-
-    #
-
-    _Optionally_ typecheck environment with `zod`
-
-    ```ts
-    import { z } from "zod";
-
-    z.object({
-      PORT: z.coerce.number(),
-      URL: z.string().url(),
-      UUID: z.string().uuid(),
-      EMAIL: z.string().email().optional(),
-    }).parse(process.env);
-    ```
+3. **Database Setup**
+   ```bash
+   # Generate Prisma client
+   pnpm prisma generate
+   
+   # Run migrations (if you have a database)
+   pnpm prisma migrate deploy
+   ```
 
 ## Usage
 
-- **Development** mode (**debug**)
+### Sync Products
+Discover and add all USD trading pairs from Coinbase Pro:
+```bash
+pnpm run sync
+```
 
-  ```sh
-  pnpm dev
-  ```
+### Start Worker
+Start continuous 1-minute candle updates:
+```bash
+# Default 1-minute interval
+pnpm run worker
 
-- **Production** build
+# Custom interval (5 minutes)
+pnpm run cli start-worker 5
+```
 
-  ```sh
-  pnpm build && pnpm start
-  ```
+### Backfill Data
+Fill historical data for all symbols:
+```bash
+# Last 7 days (default)
+pnpm run backfill
+
+# Last 30 days
+pnpm run cli backfill-all 30
+
+# Specific symbol for 90 days
+pnpm run cli backfill BTC-USD 90
+
+# 12 months of historical data
+pnpm run cli backfill-historical 12
+```
+
+### Check Status
+View worker status and data summary:
+```bash
+pnpm run status
+```
+
+## CLI Commands
+
+```bash
+# Full command syntax
+pnpm run cli <command> [options]
+
+# Available commands:
+sync-products              # Sync products from Coinbase
+start-worker [interval]    # Start worker (default: 1 minute)
+backfill <symbol> [days]   # Backfill specific symbol (default: 30 days)
+backfill-all [days]        # Backfill all symbols (default: 7 days)
+backfill-historical [months] # Backfill historical data (default: 12 months)
+status                     # Show worker status
+```
+
+## Environment Variables
+
+```env
+DATABASE_URL="postgresql://username:password@localhost:5432/crypto_worker"
+COINBASE_API_KEY=""        # Optional: for authenticated requests
+COINBASE_API_SECRET=""     # Optional: increases rate limits
+COINBASE_PASSPHRASE=""     # Optional: but recommended for production
+NODE_ENV="development"
+```
+
+## Database Schema
+
+The service uses the following main tables:
+- `historical_candles`: OHLCV candle data with 1-minute granularity
+- `tracked_symbols`: Active trading pairs to monitor
+- `fetcher_jobs`: Job tracking for backfill and cron operations
+
+## Architecture
+
+- **CoinbaseClient**: Handles API requests with rate limiting and batch processing
+- **DatabaseService**: Prisma-based data access layer with upsert logic
+- **CandleWorker**: Main service orchestrating data fetching and storage
+- **CLI**: Command-line interface for all operations

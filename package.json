@@ -13,12 +13,23 @@
 		"dev:build": "esbuild dev.ts ./src --bundle --outdir=dist --packages=external --platform=node --sourcemap --watch",
 		"dev:run": "node --inspect -r ./dist/dev.js --watch dist/src",
 		"build": "esbuild index=./src --bundle --minify --outdir=dist --packages=external --platform=node",
-		"start": "node dist"
+		"start": "node dist",
+		"cli": "tsx src/cli.ts",
+		"worker": "tsx src/cli.ts start-worker",
+		"sync": "tsx src/cli.ts sync-products",
+		"backfill": "tsx src/cli.ts backfill-all",
+		"status": "tsx src/cli.ts status"
 	},
 	"dependencies": {
-		"esbuild": "^0.23.0"
+		"@prisma/client": "^6.14.0",
+		"coinbase-pro": "^0.9.0",
+		"date-fns": "^4.1.0",
+		"dotenv": "^17.2.1",
+		"esbuild": "^0.23.0",
+		"prisma": "^6.14.0"
 	},
 	"devDependencies": {
-		"@types/node": "^20.14.9"
+		"@types/node": "^20.14.9",
+		"tsx": "^4.20.4"
 	}
 }
